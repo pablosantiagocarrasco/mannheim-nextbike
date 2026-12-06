@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write        # push batch files to the data branch
+  actions: write         # start the next batch (self-chaining, see last step)
 
 concurrency:
   group: collect-nextbike
@@ -72,3 +73,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash code/collector/push_data.sh out
+
+      # Self-chaining: GitHub's cron scheduler is unreliable (late, skipped,
+      # sometimes never registered), so every batch starts the next one.
+      # The cron above stays as a restarter if the chain ever breaks.
+      # Kill switch: Settings -> Secrets and variables -> Actions -> Variables
+      # -> add COLLECT_CHAIN = off (then the chain stops after the current run).
+      - name: Start next batch
+        if: always() && github.ref == 'refs/heads/main' && vars.COLLECT_CHAIN != 'off'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run collect_nextbike.yml --repo "$GITHUB_REPOSITORY" --ref main -f duration=810
