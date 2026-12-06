@@ -1,0 +1,3 @@
+# Runtime deps for the GitHub Actions collector (collector/poll_batch.py)
+requests==2.34.2
+urllib3==2.8.0

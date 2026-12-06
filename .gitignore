@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+data/*.db
+data/*.db-*
+data/raw/*
+!data/raw/.gitkeep
+logs/*
+!logs/.gitkeep
+.DS_Store
+# collector / analysis outputs
+out/
+state/
+*.duckdb
+*.duckdb.wal

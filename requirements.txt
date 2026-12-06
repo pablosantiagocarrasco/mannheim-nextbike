@@ -1,0 +1,5 @@
+# Local use (Python >= 3.10): SQLite poller, live check, DuckDB analysis, tests
+requests==2.34.2
+urllib3==2.8.0
+duckdb==2.0.1
+pytest==9.2.0
