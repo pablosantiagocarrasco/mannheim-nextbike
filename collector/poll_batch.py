@@ -32,7 +32,8 @@ changes. Every row is a flat JSON object with a `type`:
   dep           a bike_id vanished from the feed (rental, or operator pickup)
   arr           a new bike_id appeared (return, or operator drop-off)
   enter/leave   a known bike moved into/out of the study area without vanishing
-  mov           a known bike moved >= 50 m and stayed there 2 polls (debounced)
+  mov           a known bike moved >= 150 m and stayed there 2 polls (debounced)
+  snap          same, but 50-150 m: position re-assigned (e.g. onto a station), not a ride
   flag          is_disabled / is_reserved changed for a bike
 
 bike_id: VRNnextbike (GBFS 2.3) rotates ids after every rental, so ids are
@@ -72,6 +73,9 @@ log = logging.getLogger("poll_batch")
 POLL_EVERY_S = 60
 DUP_RECHECK_S = 20            # feed not refreshed yet -> look again soon
 DRIFT_M = 50                  # below this a "move" is GPS jitter
+SNAP_M = 150                  # confirmed moves shorter than this are re-positioning
+                              # (seen live: free-floating fix snapped onto a nearby
+                              # station 50-100 m away), emitted as type "snap"
 MAX_GAP_S = 3 * 3600          # longer gap since last state -> re-baseline
 PARTIAL_FEED_RATIO = 0.70     # skip snapshot if bike count collapses
 META_REFRESH_S = 15 * 60
@@ -265,7 +269,7 @@ class Batch:
                 s["plat"] = s["plon"] = s["pts"] = None
                 s["sid"] = b.get("station_id") or s["sid"]   # survive station_id -> null flicker
             elif s["plat"] is not None and haversine_m(s["plat"], s["plon"], lat, lon) < DRIFT_M:
-                self.emit(type="mov", ts=s["pts"], prev_ts=s["aseen"], bike=h,
+                self.emit(type="mov" if d >= SNAP_M else "snap", ts=s["pts"], prev_ts=s["aseen"], bike=h,
                           from_station=s["sid"], from_lat=s["alat"], from_lon=s["alon"],
                           from_zone=s["zone"], station=b.get("station_id"), lat=lat, lon=lon,
                           zone=zone, vtype=s["vt"], dist_m=round(d, 1))

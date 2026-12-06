@@ -85,6 +85,9 @@ RAW_DIR = PROJECT_ROOT / "data" / "raw"
 # Tunables (all distances in metres, times in seconds)
 # --------------------------------------------------------------------------
 DRIFT_M = 50                 # moves below this are GPS jitter, not trips
+SNAP_M = 150                 # confirmed moves below this re-anchor silently: live
+                             # data shows free-floating fixes snapping onto a
+                             # station 50-100 m away, which is not a ride
 MIN_TRIP_S = 60              # a rotated-id match needs at least one poll gap
 MAX_TRIP_S = 3 * 3600        # open departures older than this expire
 MAX_SPEED_KMH = 25.0         # faster than this = van / implausible for a ride
@@ -503,18 +506,19 @@ class Poller:
                 s.station_id = b.get("station_id") or s.station_id
             elif (s.pending_lat is not None
                   and haversine_m(s.pending_lat, s.pending_lon, lat, lon) < DRIFT_M):
-                # New position confirmed -> real relocation.
-                stats["moves"] += 1
+                # New position confirmed -> real relocation (or a snap).
                 end_zone = self.zones.zone_for_bike(b)
                 start_ts, end_ts = s.anchor_seen_ts, s.pending_since_ts
                 spd = speed_kmh(d, end_ts - start_ts)
                 reb = spd is not None and spd > MAX_SPEED_KMH
-                self._insert_closed_trip(
+                if d >= SNAP_M:
+                    stats["moves"] += 1
+                    stats["closed"] += 1
+                    self._insert_closed_trip(
                     method="continuous_move", conf=1.0, n_cand=1, vt=s.vehicle_type_id,
                     start=(bid, start_ts, s.station_id, s.anchor_lat, s.anchor_lon, s.zone),
                     end=(bid, end_ts, b.get("station_id"), lat, lon, end_zone),
                     poll_ts=poll_ts, rebalance=("high_speed" if reb else None))
-                stats["closed"] += 1
                 s.anchor_lat, s.anchor_lon, s.zone = lat, lon, end_zone
                 s.anchored_since_ts = end_ts
                 s.anchor_seen_ts = poll_ts

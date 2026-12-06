@@ -112,7 +112,7 @@ CREATE OR REPLACE VIEW arrivals AS
     FROM events WHERE type = 'arr';
 CREATE OR REPLACE VIEW moves AS
     SELECT ts, prev_ts, type, bike, from_station, from_zone, station, zone, dist_m, vtype
-    FROM events WHERE type IN ('mov', 'enter', 'leave');
+    FROM events WHERE type IN ('mov', 'snap', 'enter', 'leave');
 
 CREATE OR REPLACE VIEW station_hourly AS
     WITH d AS (SELECT station, date_trunc('hour', t_local) AS hour_local, count(*) AS departures
@@ -124,19 +124,25 @@ CREATE OR REPLACE VIEW station_hourly AS
            coalesce(arrivals, 0) - coalesce(departures, 0) AS net
     FROM d FULL JOIN a USING (station, hour_local) LEFT JOIN stations s USING (station);
 
--- Time-weighted bikes available. Intervals are capped at 10 min so that
--- collection gaps do not get attributed to whatever value preceded them.
+-- Time-weighted bikes available: station state is forward-filled onto every
+-- poll (ASOF join), each poll weighted by the time to the next poll, capped at
+-- 120 s so collection gaps between runs are not attributed to any value.
 CREATE OR REPLACE VIEW station_daily AS
-    WITH iv AS (
-        SELECT station, ts, bikes,
-               least(coalesce(lead(ts) OVER w, ts + 60) - ts, 600) AS dt
-        FROM station_status WINDOW w AS (PARTITION BY station ORDER BY ts)),
+    WITH p AS (
+        SELECT ts, least(coalesce(lead(ts) OVER (ORDER BY ts), ts + 60) - ts, 120) AS dt
+        FROM events WHERE type = 'poll'),
+    grid AS (
+        SELECT st.station, p.ts, p.dt
+        FROM (SELECT DISTINCT station FROM station_status) st CROSS JOIN p),
+    filled AS (
+        SELECT g.station, g.ts, g.dt, s.bikes, s.renting, s.installed
+        FROM grid g ASOF LEFT JOIN station_status s ON g.station = s.station AND g.ts >= s.ts),
     avail AS (
         SELECT station, CAST(local_ts(ts) AS DATE) AS day,
-               sum(bikes * dt) / nullif(sum(dt), 0) AS mean_bikes,
-               sum(dt) FILTER (WHERE bikes = 0) / 60.0 AS minutes_empty,
-               sum(dt) / 60.0 AS minutes_observed
-        FROM iv GROUP BY ALL),
+               sum(bikes * dt) / nullif(sum(dt) FILTER (WHERE bikes IS NOT NULL), 0) AS mean_bikes,
+               sum(dt) FILTER (WHERE bikes = 0 AND renting AND installed) / 60.0 AS minutes_empty,
+               sum(dt) FILTER (WHERE bikes IS NOT NULL) / 60.0 AS minutes_observed
+        FROM filled GROUP BY ALL),
     flows AS (
         SELECT station, CAST(hour_local AS DATE) AS day,
                sum(departures) AS departures, sum(arrivals) AS arrivals
@@ -150,7 +156,7 @@ CREATE OR REPLACE VIEW idle_bikes AS
     WITH k AS (SELECT * FROM events WHERE type = 'bike_key'
                QUALIFY ts = max(ts) OVER ()),
          later AS (SELECT DISTINCT bike FROM events
-                   WHERE type IN ('dep', 'mov', 'leave') AND ts > (SELECT max(ts) FROM k))
+                   WHERE type IN ('dep', 'mov', 'snap', 'leave') AND ts > (SELECT max(ts) FROM k))
     SELECT k.bike, k.station, s.name, k.zone, k.vtype, k.disabled,
            round((k.ts - k.since_ts) / 3600.0, 1) AS parked_hours_at_keyframe
     FROM k LEFT JOIN stations s USING (station)
@@ -344,7 +350,7 @@ def main(argv=None) -> int:
         con.execute(VIEWS)
         pair_trips(con)
         con.execute(FLEET_VIEW)
-        rows = con.execute("SELECT count(*) FROM events").fetchone()[0]
+        rows = con.execute("SELECT count(*) FROM events").fetchall()[0][0]
         print(f"Loaded {rows:,} rows from {n} files into {args.db} in {time.time() - t0:.1f}s")
     if args.sql:
         con.sql(args.sql).show(max_width=200, max_rows=200)
