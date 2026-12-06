@@ -5,6 +5,7 @@ on:
     # Every 15 min at offset minutes, away from the :00 rush on GitHub's
     # scheduler. Schedules only run from the default branch and can start
     # several minutes late under load: the poller records gaps per poll.
+    # (Edited to re-register the schedule with GitHub.)
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
     inputs:
