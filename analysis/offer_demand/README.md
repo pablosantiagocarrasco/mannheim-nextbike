@@ -13,6 +13,17 @@ GeoJSON layers and CSV tables.
 | 5 | `enrich.py` | DWD weather (Bright Sky API) and Stadt Mannheim Eco-Counter joins, optional and fail-soft |
 | 6 | `outputs.py` | `map.html` (Folium), `charts.html` (Plotly), `report.md`, `stations.geojson`, `od_lines.geojson`, `tables/*.csv` |
 
+Follow-up: `expansion.py` freezes a **VRNrad pre-relaunch baseline** (VRNrad starts
+2027-03-01) and ranks 500 m cells in Mannheim for more capacity, new (virtual)
+stations and pedelecs. Run it after the pipeline:
+
+```bash
+python -m analysis.offer_demand.expansion --db nextbike.duckdb
+python -m analysis.offer_demand.expansion --db nextbike.duckdb --gtfs ~/Downloads/vrn_gtfs.zip   # + transit stops
+```
+
+The VRN GTFS feed (CC BY 4.0) is listed at https://mobidata-bw.de/dataset/soll-fahrplandaten-vrn.
+
 All thresholds live in `config.py`, each with the reason for its value.
 
 ## Setup (once)

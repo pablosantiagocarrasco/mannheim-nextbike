@@ -169,3 +169,17 @@ def test_full_pipeline_writes_report(tmp_path):
     assert "NOT YET" in text and "Ghost-bike rule: NOT YET" in text
     assert (out / "map.html").exists() and (out / "charts.html").exists()
     assert (out / "tables" / "station_rates.csv").exists()
+
+
+def test_expansion_baseline_runs(tmp_path):
+    from analysis.offer_demand import expansion
+
+    write(tmp_path / "data", build_rows())
+    db = str(tmp_path / "nb.duckdb")
+    assert run.main(["--data", str(tmp_path / "data"), "--db", db, "--out", str(tmp_path / "out"),
+                     "--cache-dir", str(tmp_path / "cache"), "--offline", "--no-map"]) == 0
+    out = tmp_path / "exp"
+    assert expansion.main(["--db", db, "--out", str(out)]) == 0
+    kpis = json.loads((out / "baseline_kpis.json").read_text())
+    assert {s["station"] for s in kpis["stations"]} == {"A", "B"}      # Mannheim only
+    assert (out / "cells.geojson").exists()
