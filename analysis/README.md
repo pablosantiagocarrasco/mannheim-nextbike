@@ -1,3 +1,5 @@
 # analysis/
-- `sql/starter_queries.sql` — poll health, trip mix, stockout ranking, departures, cross-border flows, ghost bikes.
-- `notebooks/` — Phase 2 (GeoPandas, weather / Eco-Counter / RNV joins).
+- `build_duckdb.py` — load the collector's batches into DuckDB, pair trips, quick summary.
+- `offer_demand/` — the six-stage offer & demand pipeline (map, charts, report). See [offer_demand/README.md](offer_demand/README.md).
+- `sql/starter_queries.sql` — starter queries for the older SQLite poller database.
+- `notebooks/` — scratch space.
