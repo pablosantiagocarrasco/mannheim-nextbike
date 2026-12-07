@@ -78,8 +78,12 @@ MAX_RIDER_SPEED_KMH = 25   # straight-line speed above this is a van, not a ride
 # more strictly because rider waves look like vans there: on Monday
 # 2026-12-07 at 07:50-08:00, 8-13 bikes arrived within a minute at
 # Universität Schloss / A5 / B3 (students before 08:00 lectures).
+# Same at lunch and lecture changeovers (Mensa, A5, Heidelberg INF): rider
+# waves arrive spread over 3-8 minutes, one or two bikes per snapshot, while
+# a van unloads in ONE snapshot (2026-12-07 16:09: 14 bikes at once at
+# Hauptbahnhof Mannheim). So only bikes in the same snapshot count together.
 VAN_CLUSTER_RADIUS_M = 250
-VAN_CLUSTER_WINDOW_S = 180   # off-peak: events within 3 min count together
+VAN_CLUSTER_WINDOW_S = 0     # same snapshot only (see note above)
 VAN_BATCH_ANYTIME = 5        # off-peak: >= this many within window + radius = van
 VAN_BATCH_OFFPEAK = 3        # night (OFFPEAK_HOURS): >= this many = van
 VAN_BATCH_PEAK = 10          # peak hours: only >= this many in ONE poll at one station
