@@ -4,6 +4,8 @@ There are two ways to collect data:
 - **GitHub Actions batch collector** (`collector/`, `.github/workflows/`). It writes daily-foldered JSONL.gz files to a `data` branch, and `analysis/build_duckdb.py` analyses them. See [collector/README.md](collector/README.md) for setup and the push steps.
 - **Local SQLite poller** (`ingestion/poller.py`), described below.
 
+**Offer & demand analysis** of the collected data (starvation hotspots, unmet demand, sources and sinks, trip classes, ghost bikes, map and report): `python -m analysis.offer_demand.run --data ../nextbike-data/data`. Setup and caveats: [analysis/offer_demand/README.md](analysis/offer_demand/README.md).
+
 This phase runs a live GBFS v2 poller that writes to SQLite and infers trips, stockouts and van-rebalancing flags for Mannheim. Ludwigshafen and Heidelberg are tracked too, so cross-border flows show up.
 
 ```
@@ -13,6 +15,7 @@ mannheim-nextbike/
 │   ├── poller.py          60 s poller -> data/nextbike.db
 │   └── check_live.py      one-off live sanity check (no DB)
 ├── tests/test_poller_inference.py   offline tests with a scripted fake feed
+├── analysis/offer_demand/ six-stage offer & demand pipeline (DuckDB, Folium, Plotly)
 ├── analysis/sql/starter_queries.sql  first queries to run on the DB
 ├── analysis/notebooks/    Phase 2
 ├── webapp/bike_alert/     Track B (FastAPI backend + Leaflet frontend), later

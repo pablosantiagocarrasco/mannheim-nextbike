@@ -13,3 +13,6 @@ out/
 state/
 *.duckdb
 *.duckdb.wal
+# offer & demand pipeline outputs and download cache
+reports/
+data/cache/
